@@ -1,6 +1,7 @@
 local items = {}
 local hooks = {}
 local overlays = {}
+local checkmarks = {}
 local requested = {}
 local scanner
 local eventFrame
@@ -53,6 +54,8 @@ local function widget()
     function result:SetSize() end
     function result:SetText(text) self.text = text end
     function result:SetScript(name, callback) self[name] = callback end
+    function result:SetChecked(value) self.checked = value end
+    function result:GetChecked() return self.checked end
     function result:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
     function result:CreateFontString() return widget() end
     function result:CreateTexture()
@@ -87,22 +90,35 @@ function CreateFrame(kind)
     end
     local control = widget()
     if kind == "Button" then controls[#controls + 1] = control end
+    if kind == "CheckButton" then controls.checkbox = control end
     return control
 end
 
 for i = 1, MERCHANT_ITEMS_PER_PAGE do
     local button = { icon = {} }
     function button:CreateTexture(_, layer, _, sublevel)
-        assert(layer == "ARTWORK" and sublevel == -1)
+        assert((layer == "ARTWORK" and sublevel == -1)
+            or (layer == "OVERLAY" and sublevel == 3))
         local overlay = { shown = false }
         function overlay:SetAllPoints(target) assert(target == button.icon) end
+        function overlay:SetSize() end
+        function overlay:SetPoint(_, target) assert(target == button.icon) end
         function overlay:SetTexture(path)
-            assert(path == "Interface\\AddOns\\AlreadyKnown\\EdgeGradient.tga")
+            if layer == "ARTWORK" then
+                assert(path == "Interface\\AddOns\\AlreadyKnown\\EdgeGradient.tga")
+            else
+                assert(path == "Interface\\Buttons\\UI-CheckBox-Check")
+            end
         end
         function overlay:SetVertexColor(r, g, b) self.color = { r, g, b } end
         function overlay:Show() self.shown = true end
         function overlay:Hide() self.shown = false end
-        overlays[i] = overlay
+        function overlay:IsShown() return self.shown end
+        if layer == "ARTWORK" then
+            overlays[i] = overlay
+        else
+            checkmarks[i] = overlay
+        end
         return overlay
     end
     _G["MerchantItem" .. i .. "ItemButton"] = button
@@ -115,6 +131,7 @@ local function fire(event, ...)
     eventFrame.callback(eventFrame, event, ...)
 end
 local function shown(index) return overlays[index] and overlays[index].shown or false end
+local function checked(index) return checkmarks[index] and checkmarks[index].shown or false end
 
 fire("ADDON_LOADED", "AlreadyKnown")
 assert(AlreadyKnownDB.color.r == 115 / 255 and AlreadyKnownDB.color.g == 1
@@ -124,6 +141,8 @@ assert(scheduled, "settings registration must be scheduled")
 scheduled()
 assert(category and controls[1].text == "Choose color"
     and controls[2].text == "Reset to default", "settings controls must be registered")
+assert(AlreadyKnownDB.showCheckmark and controls.checkbox.checked,
+    "checkmarks must be enabled by default")
 
 items[1] = { class = 9, cached = true, link = true, lines = { "Recipe", ITEM_SPELL_KNOWN } }
 items[2] = { class = 9, cached = true, link = true, lines = { "Recipe" } }
@@ -132,6 +151,17 @@ items[4] = { class = 9, cached = false, link = false, lines = { ITEM_SPELL_KNOWN
 
 update()
 assert(shown(1) and not shown(2), "only known recipes should be highlighted")
+assert(checked(1) and not checked(2), "only known recipes should receive a checkmark")
+assert(checkmarks[1].color[2] > checkmarks[1].color[1]
+    and checkmarks[1].color[2] > checkmarks[1].color[3], "checkmark should be green")
+controls.checkbox:SetChecked(false)
+controls.checkbox.OnClick(controls.checkbox)
+assert(not AlreadyKnownDB.showCheckmark and not checked(1) and shown(1),
+    "disabling the checkmark must leave the overlay visible")
+controls.checkbox:SetChecked(true)
+controls.checkbox.OnClick(controls.checkbox)
+assert(AlreadyKnownDB.showCheckmark and checked(1) and not checked(2),
+    "enabling the checkmark must update only known recipes")
 controls[1].OnClick()
 assert(ColorPickerFrame.info.r == 115 / 255 and ColorPickerFrame.info.g == 1,
     "picker must start with the saved color")
@@ -155,12 +185,19 @@ assert(AlreadyKnownDB.color.r == 115 / 255 and AlreadyKnownDB.color.g == 1
 MerchantFrame.page = 2
 update()
 assert(not shown(1) and not shown(2), "changing pages must clear old overlays")
+assert(not checked(1) and not checked(2), "changing pages must clear old checkmarks")
 assert(requested[4], "uncached merchant items must be requested")
 items[4].cached, items[4].link = true, true
 fire("ITEM_DATA_LOAD_RESULT", 4, true)
 assert(shown(2), "loaded known recipes should be highlighted")
+assert(checked(2), "loaded known recipes should have a checkmark")
 hooks.MerchantFrame_UpdateBuybackInfo()
-assert(not shown(2), "buyback must not retain merchant overlays")
+assert(not shown(2) and not checked(2), "buyback must not retain merchant indicators")
+controls.checkbox:SetChecked(false)
+controls.checkbox.OnClick(controls.checkbox)
+controls.checkbox:SetChecked(true)
+controls.checkbox.OnClick(controls.checkbox)
+assert(not checked(2), "re-enabling checkmarks must not mark buyback items")
 
 MerchantFrame.page = 1
 MerchantFrame.selectedTab = 2
@@ -172,6 +209,7 @@ items[1].lines = { "Recipe" }
 items[2].lines = { "Recipe", ITEM_SPELL_KNOWN }
 fire("SPELLS_CHANGED")
 assert(not shown(1) and shown(2), "known status must refresh after spell changes")
+assert(not checked(1) and checked(2), "checkmarks must follow known status changes")
 items[2].link = false
 update()
 assert(not shown(2), "missing item links must clear previous highlights")
@@ -191,6 +229,7 @@ assert(not shown(2), "empty slots must clear overlays")
 
 AlreadyKnownDB.color = { r = 0.1, g = 0.2, b = 0.9 }
 AlreadyKnownDB.colorVersion = nil
+AlreadyKnownDB.showCheckmark = false
 eventFrame = nil
 assert(loadfile("AlreadyKnown.lua"))("AlreadyKnown")
 fire("ADDON_LOADED", "AlreadyKnown")
@@ -198,6 +237,8 @@ items[1].lines = { "Recipe", ITEM_SPELL_KNOWN }
 update()
 assert(overlays[1].color[1] == 0.1 and overlays[1].color[3] == 0.9,
     "saved colors must be used after reload")
+assert(not AlreadyKnownDB.showCheckmark and not checked(1) and shown(1),
+    "disabled checkmarks must stay disabled after reload")
 
 AlreadyKnownDB.color = { r = 4, g = 0, b = 0 }
 eventFrame = nil
