@@ -1,8 +1,8 @@
 local addonName = ...
 local RECIPE_CLASS = Enum.ItemClass.Recipe
 local getItemInfoInstant = C_Item.GetItemInfoInstant
-local DEFAULT_R, DEFAULT_G, DEFAULT_B = 115 / 255, 1, 115 / 255
-local CHECK_R, CHECK_G, CHECK_B = 1, 0.25, 0.08
+local DEFAULT_R, DEFAULT_G, DEFAULT_B = 1, 0.78, 0.18
+local CHECK_R, CHECK_G, CHECK_B = 1, 0.68, 0.1
 local overlays = {}
 local checkmarks = {}
 local swatches = {}
@@ -41,6 +41,12 @@ local function validComponent(value)
     return type(value) == "number" and value >= 0 and value <= 1
 end
 
+local function matchesColor(color, r, g, b)
+    return math.abs(color.r - r) < 0.000001
+        and math.abs(color.g - g) < 0.000001
+        and math.abs(color.b - b) < 0.000001
+end
+
 local function loadSettings()
     if AlreadyKnownDB ~= nil and type(AlreadyKnownDB) ~= "table" then
         print("AlreadyKnown: Invalid saved settings; restoring defaults.")
@@ -54,12 +60,13 @@ local function loadSettings()
         or not validComponent(color.g) or not validComponent(color.b) then
         print("AlreadyKnown: Invalid saved color; restoring the default.")
         setColor(DEFAULT_R, DEFAULT_G, DEFAULT_B)
-    -- Migrate the previous default once, so users can still choose it later.
-    elseif AlreadyKnownDB.colorVersion == nil
-        and color.r == 1 and color.g == 0.72 and color.b == 0.45 then
+    -- Older default colors migrate once; later choices remain untouched.
+    elseif (AlreadyKnownDB.colorVersion == nil or AlreadyKnownDB.colorVersion == 1)
+        and (matchesColor(color, 115 / 255, 1, 115 / 255)
+            or matchesColor(color, 1, 0.72, 0.45)) then
         setColor(DEFAULT_R, DEFAULT_G, DEFAULT_B)
     end
-    AlreadyKnownDB.colorVersion = 1
+    AlreadyKnownDB.colorVersion = 2
     local checkmarkColor = AlreadyKnownDB.checkmarkColor
     if checkmarkColor == nil then
         setCheckmarkColor(CHECK_R, CHECK_G, CHECK_B)
@@ -67,7 +74,11 @@ local function loadSettings()
         or not validComponent(checkmarkColor.g) or not validComponent(checkmarkColor.b) then
         print("AlreadyKnown: Invalid saved checkmark color; restoring the default.")
         setCheckmarkColor(CHECK_R, CHECK_G, CHECK_B)
+    elseif AlreadyKnownDB.checkmarkColorVersion == nil
+        and matchesColor(checkmarkColor, 1, 0.25, 0.08) then
+        setCheckmarkColor(CHECK_R, CHECK_G, CHECK_B)
     end
+    AlreadyKnownDB.checkmarkColorVersion = 1
     if AlreadyKnownDB.showCheckmark == nil then
         AlreadyKnownDB.showCheckmark = true
     elseif type(AlreadyKnownDB.showCheckmark) ~= "boolean" then
@@ -227,7 +238,7 @@ local function updateMerchant()
                     overlays[i] = overlay
 
                     local checkmark = button:CreateTexture(nil, "OVERLAY", nil, 3)
-                    checkmark:SetSize(24, 24)
+                    checkmark:SetSize(28, 28)
                     checkmark:SetPoint("BOTTOMRIGHT", button.icon, "BOTTOMRIGHT", 2, -2)
                     checkmark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
                     checkmark:SetDesaturated(true)

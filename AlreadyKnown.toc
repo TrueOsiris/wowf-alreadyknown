@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AlreadyKnown
 ## Notes: Highlights vendor recipes already known by this character.
-## Version: 1.0.7
+## Version: 1.0.8
 ## SavedVariables: AlreadyKnownDB
 
 AlreadyKnown.lua
