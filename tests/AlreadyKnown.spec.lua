@@ -5,7 +5,7 @@ local checkmarks = {}
 local requested = {}
 local scanner
 local eventFrame
-local controls = {}
+local controls = { swatches = {} }
 local scheduled
 local category
 
@@ -52,15 +52,19 @@ local function widget()
     local result = {}
     function result:SetPoint() end
     function result:SetSize() end
+    function result:SetAllPoints() end
+    function result:SetHighlightTexture() end
     function result:SetText(text) self.text = text end
     function result:SetScript(name, callback) self[name] = callback end
     function result:SetChecked(value) self.checked = value end
     function result:GetChecked() return self.checked end
     function result:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
     function result:CreateFontString() return widget() end
-    function result:CreateTexture()
+    function result:CreateTexture(_, layer)
         local texture = widget()
-        controls.swatch = texture
+        if layer == "ARTWORK" then
+            controls.swatches[#controls.swatches + 1] = texture
+        end
         return texture
     end
     return result
@@ -116,6 +120,7 @@ for i = 1, MERCHANT_ITEMS_PER_PAGE do
             end
         end
         function overlay:SetVertexColor(r, g, b) self.color = { r, g, b } end
+        function overlay:SetDesaturated(value) self.desaturated = value end
         function overlay:Show() self.shown = true end
         function overlay:Hide() self.shown = false end
         function overlay:IsShown() return self.shown end
@@ -144,10 +149,13 @@ assert(AlreadyKnownDB.color.r == 115 / 255 and AlreadyKnownDB.color.g == 1
 fire("PLAYER_ENTERING_WORLD")
 assert(scheduled, "settings registration must be scheduled")
 scheduled()
-assert(category and controls[1].text == "Choose color"
-    and controls[2].text == "Reset to default", "settings controls must be registered")
+assert(category and controls[2].text == "Choose color" and controls[3].text == "Reset"
+    and controls[5].text == "Choose color" and controls[6].text == "Reset",
+    "both color controls must be registered")
 assert(AlreadyKnownDB.showCheckmark and controls.checkbox.checked,
     "checkmarks must be enabled by default")
+assert(AlreadyKnownDB.checkmarkColor.r == 1 and AlreadyKnownDB.checkmarkColor.g == 0.25
+    and AlreadyKnownDB.checkmarkColor.b == 0.08, "checkmark should default to red-orange")
 
 items[1] = { class = 9, cached = true, link = true, lines = { "Recipe", ITEM_SPELL_KNOWN } }
 items[2] = { class = 9, cached = true, link = true, lines = { "Recipe" } }
@@ -157,8 +165,28 @@ items[4] = { class = 9, cached = false, link = false, lines = { ITEM_SPELL_KNOWN
 update()
 assert(shown(1) and not shown(2), "only known recipes should be highlighted")
 assert(checked(1) and not checked(2), "only known recipes should receive a checkmark")
-assert(checkmarks[1].color[2] > checkmarks[1].color[1]
-    and checkmarks[1].color[2] > checkmarks[1].color[3], "checkmark should be green")
+assert(checkmarks[1].desaturated and checkmarks[1].color[1] == 1
+    and checkmarks[1].color[2] == 0.25 and checkmarks[1].color[3] == 0.08,
+    "checkmark should use the neutral texture and red-orange default")
+controls[4].OnClick()
+assert(ColorPickerFrame.info.r == 1 and ColorPickerFrame.info.g == 0.25,
+    "checkmark picker must start with its saved color")
+ColorPickerFrame.r, ColorPickerFrame.g, ColorPickerFrame.b = 0, 0, 1
+ColorPickerFrame.info.swatchFunc()
+assert(AlreadyKnownDB.checkmarkColor.b == 1 and checkmarks[1].color[1] == 0
+    and controls.swatches[2].color[3] == 1 and overlays[1].color[2] == 1,
+    "checkmark color changes must update the checkmark without changing the overlay")
+ColorPickerFrame.info.cancelFunc()
+assert(AlreadyKnownDB.checkmarkColor.g == 0.25 and checkmarks[1].color[1] == 1,
+    "cancel must restore the previous checkmark color")
+controls[5].OnClick()
+ColorPickerFrame.r, ColorPickerFrame.g, ColorPickerFrame.b = 1, 1, 0
+ColorPickerFrame.info.swatchFunc()
+assert(checkmarks[1].color[2] == 1 and controls.swatches[2].color[2] == 1,
+    "yellow can be selected using the checkmark picker")
+controls[6].OnClick()
+assert(AlreadyKnownDB.checkmarkColor.g == 0.25 and checkmarks[1].color[2] == 0.25,
+    "reset must restore only the checkmark default")
 controls.checkbox:SetChecked(false)
 controls.checkbox.OnClick(controls.checkbox)
 assert(not AlreadyKnownDB.showCheckmark and not checked(1) and shown(1),
@@ -174,7 +202,7 @@ ColorPickerFrame.r, ColorPickerFrame.g, ColorPickerFrame.b = 1, 0, 0
 ColorPickerFrame.info.swatchFunc()
 assert(AlreadyKnownDB.color.r == 1 and AlreadyKnownDB.color.g == 0
     and overlays[1].color[1] == 1 and overlays[1].color[2] == 0
-    and controls.swatch.color[2] == 0, "picker changes must update settings and overlays")
+    and controls.swatches[1].color[2] == 0, "picker changes must update settings and overlays")
 ColorPickerFrame.info.cancelFunc()
 assert(AlreadyKnownDB.color.g == 1 and overlays[1].color[2] == 1,
     "cancel must restore the previous color")
@@ -183,9 +211,9 @@ ColorPickerFrame.r, ColorPickerFrame.g, ColorPickerFrame.b = 0, 0, 1
 ColorPickerFrame.info.swatchFunc()
 assert(AlreadyKnownDB.color.b == 1 and overlays[1].color[1] == 0,
     "a selected color must be saved and applied")
-controls[2].OnClick()
+controls[3].OnClick()
 assert(AlreadyKnownDB.color.r == 115 / 255 and AlreadyKnownDB.color.g == 1
-    and overlays[1].color[2] == 1 and controls.swatch.color[2] == 1,
+    and overlays[1].color[2] == 1 and controls.swatches[1].color[2] == 1,
     "reset must restore the default everywhere")
 MerchantFrame.page = 2
 update()
@@ -235,6 +263,7 @@ assert(not shown(2), "empty slots must clear overlays")
 AlreadyKnownDB.color = { r = 0.1, g = 0.2, b = 0.9 }
 AlreadyKnownDB.colorVersion = nil
 AlreadyKnownDB.showCheckmark = false
+AlreadyKnownDB.checkmarkColor = { r = 0.3, g = 0.4, b = 0.7 }
 eventFrame = nil
 assert(loadfile("AlreadyKnown.lua"))("AlreadyKnown")
 fire("ADDON_LOADED", "AlreadyKnown")
@@ -244,6 +273,8 @@ assert(overlays[1].color[1] == 0.1 and overlays[1].color[3] == 0.9,
     "saved colors must be used after reload")
 assert(not AlreadyKnownDB.showCheckmark and not checked(1) and shown(1),
     "disabled checkmarks must stay disabled after reload")
+assert(checkmarks[1].color[1] == 0.3 and checkmarks[1].color[3] == 0.7,
+    "saved checkmark colors must be used after reload")
 
 AlreadyKnownDB.color = { r = 4, g = 0, b = 0 }
 eventFrame = nil
@@ -255,6 +286,17 @@ fire("ADDON_LOADED", "AlreadyKnown")
 print = originalPrint
 assert(warning and AlreadyKnownDB.color.r == 115 / 255 and AlreadyKnownDB.color.g == 1,
     "invalid saved colors must be reported and reset")
+
+AlreadyKnownDB.checkmarkColor = { r = 0, g = 2, b = 0 }
+eventFrame = nil
+assert(loadfile("AlreadyKnown.lua"))("AlreadyKnown")
+warning = nil
+print = function(message) warning = message end
+fire("ADDON_LOADED", "AlreadyKnown")
+print = originalPrint
+assert(warning and AlreadyKnownDB.checkmarkColor.r == 1
+    and AlreadyKnownDB.checkmarkColor.g == 0.25,
+    "invalid checkmark colors must be reported and reset")
 
 AlreadyKnownDB = { color = { r = 1, g = 0.72, b = 0.45 } }
 eventFrame = nil

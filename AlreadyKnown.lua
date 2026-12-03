@@ -2,9 +2,10 @@ local addonName = ...
 local RECIPE_CLASS = Enum.ItemClass.Recipe
 local getItemInfoInstant = C_Item.GetItemInfoInstant
 local DEFAULT_R, DEFAULT_G, DEFAULT_B = 115 / 255, 1, 115 / 255
+local CHECK_R, CHECK_G, CHECK_B = 1, 0.25, 0.08
 local overlays = {}
 local checkmarks = {}
-local swatch
+local swatches = {}
 local settingsScheduled = false
 
 local function updateCheckmark(index)
@@ -21,8 +22,18 @@ local function setColor(r, g, b)
     for _, overlay in pairs(overlays) do
         overlay:SetVertexColor(r, g, b)
     end
-    if swatch then
-        swatch:SetColorTexture(r, g, b, 1)
+    if swatches.color then
+        swatches.color:SetColorTexture(r, g, b, 1)
+    end
+end
+
+local function setCheckmarkColor(r, g, b)
+    AlreadyKnownDB.checkmarkColor = { r = r, g = g, b = b }
+    for _, checkmark in pairs(checkmarks) do
+        checkmark:SetVertexColor(r, g, b)
+    end
+    if swatches.checkmarkColor then
+        swatches.checkmarkColor:SetColorTexture(r, g, b, 1)
     end
 end
 
@@ -49,6 +60,14 @@ local function loadSettings()
         setColor(DEFAULT_R, DEFAULT_G, DEFAULT_B)
     end
     AlreadyKnownDB.colorVersion = 1
+    local checkmarkColor = AlreadyKnownDB.checkmarkColor
+    if checkmarkColor == nil then
+        setCheckmarkColor(CHECK_R, CHECK_G, CHECK_B)
+    elseif type(checkmarkColor) ~= "table" or not validComponent(checkmarkColor.r)
+        or not validComponent(checkmarkColor.g) or not validComponent(checkmarkColor.b) then
+        print("AlreadyKnown: Invalid saved checkmark color; restoring the default.")
+        setCheckmarkColor(CHECK_R, CHECK_G, CHECK_B)
+    end
     if AlreadyKnownDB.showCheckmark == nil then
         AlreadyKnownDB.showCheckmark = true
     elseif type(AlreadyKnownDB.showCheckmark) ~= "boolean" then
@@ -63,45 +82,70 @@ local function registerSettings()
     title:SetPoint("TOPLEFT", 16, -16)
     title:SetText("AlreadyKnown")
 
-    local label = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    label:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -24)
-    label:SetText("Known recipe overlay color")
+    local description = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    description:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+    description:SetText("Choose how known recipes appear at vendors.")
 
-    local colorButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    colorButton:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -12)
-    colorButton:SetSize(130, 24)
-    colorButton:SetText("Choose color")
+    local function colorRow(name, anchor, key, set, defaultR, defaultG, defaultB)
+        local label = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        label:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -20)
+        label:SetText(name)
 
-    swatch = panel:CreateTexture(nil, "ARTWORK")
-    swatch:SetPoint("LEFT", colorButton, "RIGHT", 12, 0)
-    swatch:SetSize(24, 24)
-    local color = AlreadyKnownDB.color
-    swatch:SetColorTexture(color.r, color.g, color.b, 1)
+        local preview = CreateFrame("Button", nil, panel)
+        preview:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -8)
+        preview:SetSize(48, 28)
+        preview:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 
-    colorButton:SetScript("OnClick", function()
-        local previous = AlreadyKnownDB.color
-        local r, g, b = previous.r, previous.g, previous.b
-        ColorPickerFrame:SetupColorPickerAndShow({
-            r = r, g = g, b = b, hasOpacity = false,
-            swatchFunc = function()
-                setColor(ColorPickerFrame:GetColorRGB())
-            end,
-            cancelFunc = function()
-                setColor(r, g, b)
-            end,
-        })
-    end)
+        local border = preview:CreateTexture(nil, "BACKGROUND")
+        border:SetAllPoints()
+        border:SetColorTexture(0.65, 0.53, 0.3, 1)
+        local inset = preview:CreateTexture(nil, "BORDER")
+        inset:SetPoint("TOPLEFT", 1, -1)
+        inset:SetPoint("BOTTOMRIGHT", -1, 1)
+        inset:SetColorTexture(0.08, 0.08, 0.08, 1)
+        local fill = preview:CreateTexture(nil, "ARTWORK")
+        fill:SetPoint("TOPLEFT", 3, -3)
+        fill:SetPoint("BOTTOMRIGHT", -3, 3)
+        swatches[key] = fill
+        local color = AlreadyKnownDB[key]
+        fill:SetColorTexture(color.r, color.g, color.b, 1)
 
-    local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    reset:SetPoint("TOPLEFT", colorButton, "BOTTOMLEFT", 0, -16)
-    reset:SetSize(130, 24)
-    reset:SetText("Reset to default")
-    reset:SetScript("OnClick", function()
-        setColor(DEFAULT_R, DEFAULT_G, DEFAULT_B)
-    end)
+        local function openPicker()
+            local previous = AlreadyKnownDB[key]
+            local r, g, b = previous.r, previous.g, previous.b
+            ColorPickerFrame:SetupColorPickerAndShow({
+                r = r, g = g, b = b, hasOpacity = false,
+                swatchFunc = function()
+                    set(ColorPickerFrame:GetColorRGB())
+                end,
+                cancelFunc = function()
+                    set(r, g, b)
+                end,
+            })
+        end
+        preview:SetScript("OnClick", openPicker)
+
+        local choose = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+        choose:SetPoint("LEFT", preview, "RIGHT", 10, 0)
+        choose:SetSize(110, 24)
+        choose:SetText("Choose color")
+        choose:SetScript("OnClick", openPicker)
+
+        local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+        reset:SetPoint("LEFT", choose, "RIGHT", 8, 0)
+        reset:SetSize(110, 24)
+        reset:SetText("Reset")
+        reset:SetScript("OnClick", function()
+            set(defaultR, defaultG, defaultB)
+        end)
+        return preview
+    end
+
+    local overlayPreview = colorRow("Overlay color", description, "color", setColor,
+        DEFAULT_R, DEFAULT_G, DEFAULT_B)
 
     local checkbox = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-    checkbox:SetPoint("TOPLEFT", reset, "BOTTOMLEFT", -3, -16)
+    checkbox:SetPoint("TOPLEFT", overlayPreview, "BOTTOMLEFT", -3, -20)
     checkbox:SetSize(24, 24)
     checkbox:SetChecked(AlreadyKnownDB.showCheckmark)
     checkbox:SetScript("OnClick", function(self)
@@ -113,7 +157,10 @@ local function registerSettings()
 
     local checkboxLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     checkboxLabel:SetPoint("LEFT", checkbox, "RIGHT", 4, 0)
-    checkboxLabel:SetText("Show green checkmark on known recipes")
+    checkboxLabel:SetText("Show checkmark on known recipes")
+
+    colorRow("Checkmark color", checkbox, "checkmarkColor", setCheckmarkColor,
+        CHECK_R, CHECK_G, CHECK_B)
 
     local category = Settings.RegisterCanvasLayoutCategory(panel, "AlreadyKnown")
     Settings.RegisterAddOnCategory(category)
@@ -183,7 +230,9 @@ local function updateMerchant()
                     checkmark:SetSize(24, 24)
                     checkmark:SetPoint("BOTTOMRIGHT", button.icon, "BOTTOMRIGHT", 2, -2)
                     checkmark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-                    checkmark:SetVertexColor(0.25, 1, 0.25)
+                    checkmark:SetDesaturated(true)
+                    local checkColor = AlreadyKnownDB.checkmarkColor
+                    checkmark:SetVertexColor(checkColor.r, checkColor.g, checkColor.b)
                     checkmarks[i] = checkmark
                 end
                 local color = AlreadyKnownDB.color
