@@ -4,8 +4,8 @@ World of Warcraft Forever addon (Interface 16001).
 
 At a merchant, recipes your current character already knows get a translucent
 light-green overlay around their icon edges, fading to a clear center, and a
-green checkmark. Unknown recipes and other items are not highlighted. These
-indicators appear only on the Merchant tab, not Buyback.
+green checkmark near the bottom-right. Unknown recipes and other items are not
+highlighted. These indicators appear only on the Merchant tab, not Buyback.
 
 ![Known recipes highlighted at a vendor](img/vendor-recipes.png)
 

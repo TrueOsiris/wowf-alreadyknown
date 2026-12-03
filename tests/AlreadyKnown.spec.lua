@@ -101,8 +101,13 @@ for i = 1, MERCHANT_ITEMS_PER_PAGE do
             or (layer == "OVERLAY" and sublevel == 3))
         local overlay = { shown = false }
         function overlay:SetAllPoints(target) assert(target == button.icon) end
-        function overlay:SetSize() end
-        function overlay:SetPoint(_, target) assert(target == button.icon) end
+        function overlay:SetSize(width, height)
+            assert(layer == "OVERLAY" and width == 24 and height == 24)
+        end
+        function overlay:SetPoint(point, target, relativePoint, x, y)
+            assert(point == "BOTTOMRIGHT" and target == button.icon
+                and relativePoint == "BOTTOMRIGHT" and x == 2 and y == -2)
+        end
         function overlay:SetTexture(path)
             if layer == "ARTWORK" then
                 assert(path == "Interface\\AddOns\\AlreadyKnown\\EdgeGradient.tga")

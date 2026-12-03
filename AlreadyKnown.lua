@@ -180,8 +180,8 @@ local function updateMerchant()
                     overlays[i] = overlay
 
                     local checkmark = button:CreateTexture(nil, "OVERLAY", nil, 3)
-                    checkmark:SetSize(20, 20)
-                    checkmark:SetPoint("TOPRIGHT", button.icon, "TOPRIGHT", 0, 0)
+                    checkmark:SetSize(24, 24)
+                    checkmark:SetPoint("BOTTOMRIGHT", button.icon, "BOTTOMRIGHT", 2, -2)
                     checkmark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
                     checkmark:SetVertexColor(0.25, 1, 0.25)
                     checkmarks[i] = checkmark
