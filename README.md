@@ -2,8 +2,8 @@
 
 World of Warcraft Forever addon (Interface 16001).
 
-At a merchant, AlreadyKnown helps you distinguish patterns and recipes your
-current character already knows from those the game has not marked as known:
+At a merchant, AlreadyKnown marks patterns and recipes your current character
+already knows:
 
 - **Already known:** the icon has a translucent yellow-orange edge and an
   optional orange checkmark.
@@ -30,6 +30,10 @@ by default and can be turned off separately in the same settings.
 Install the files in `_forever_\Interface\AddOns\AlreadyKnown`. Enable the addon
 on the character selection screen if necessary, then use `/reload` if the game
 was already running. Open a recipe vendor to check the result.
+
+To create a ZIP for publishing, run `package.bat` from the addon folder. It
+uses the version from `AlreadyKnown.toc` and replaces any existing ZIP for that
+version. The ZIP contains only the addon files needed in-game.
 
 The included `tests\AlreadyKnown.spec.lua` is not loaded by the game. With
 Lua 5.1 installed, run it from this directory with:
