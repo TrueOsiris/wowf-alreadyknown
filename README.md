@@ -1,45 +1,43 @@
 # AlreadyKnown
 
-World of Warcraft Forever addon (Interface 16001) by
+An addon for World of Warcraft Forever by
 [TrueOsiris](https://github.com/TrueOsiris).
 
-At a merchant, AlreadyKnown marks patterns and recipes your current character
-already knows:
+Shopping for recipes or patterns? AlreadyKnown shows at a glance which ones
+your character has already learned, so you don't buy them twice.
 
-- **Already known:** the icon has a translucent yellow-orange edge and an
-  optional orange checkmark.
-- **Not marked as known:** the icon has no AlreadyKnown overlay or checkmark.
-
-These indicators appear only on the Merchant tab, not Buyback. Other item types
-are not highlighted.
+- **Already learned:** the icon gets a soft yellow-orange glow around its edges
+  and an orange checkmark.
+- **Not learned yet:** the icon looks normal.
 
 ![An already-known recipe highlighted at a vendor](img/vendor-recipes.png)
 
-The addon uses the game's localized "Already Known" tooltip line. If item data
-is still loading, a known item may temporarily appear unmarked until the client
-receives it.
+The markings only appear on recipes and patterns in a vendor's shop.
+Sometimes the game needs a moment to load item details, so a mark may appear
+a second after you open the vendor.
 
-Open Settings > AddOns > AlreadyKnown to choose the overlay and checkmark
-colors independently or reset them to yellow-orange and bright orange. Click a color
-swatch or its Choose color button to open the color picker. The settings are
-saved across characters and changes apply immediately. Canceling the color
-picker restores the previous color.
-Existing custom colors are preserved. Saved colors matching previous defaults
-are changed to the new defaults once when upgrading. The checkmark is enabled
-by default and can be turned off separately in the same settings.
+## Settings
 
-Install the files in `_forever_\Interface\AddOns\AlreadyKnown`. Enable the addon
-on the character selection screen if necessary, then use `/reload` if the game
-was already running. Open a recipe vendor to check the result.
+Open **Settings > AddOns > AlreadyKnown** to:
 
-The version is defined in `AlreadyKnown.toc` as `major.minor.patch`. When a
-version change is pushed to `main`, GitHub Actions creates a release and an
-addon ZIP containing only the files needed in-game. Use a new version for each
-release; existing version tags cannot be reused for a different commit.
+- pick your own color for the glow and the checkmark,
+- turn the checkmark off if you prefer only the glow,
+- reset the colors to the defaults.
 
-The included `tests\AlreadyKnown.spec.lua` is not loaded by the game. With
-Lua 5.1 installed, run it from this directory with:
+Your choices apply to all your characters.
 
-```text
-lua tests\AlreadyKnown.spec.lua
-```
+## Installation
+
+The easiest way is to install AlreadyKnown through the
+[CurseForge app](https://www.curseforge.com/wow/addons/wow-forever-already-known).
+
+To install it by hand, download the ZIP from
+[GitHub Releases](https://github.com/TrueOsiris/wowf-alreadyknown/releases) and
+unpack it into your `_forever_\Interface\AddOns` folder. If the game is
+running, type `/reload` in chat.
+
+## For developers
+
+Changing the version number in `AlreadyKnown.toc` and pushing it to `main`
+publishes a new release automatically. Tests can be run with Lua 5.1:
+`lua tests\AlreadyKnown.spec.lua`.
