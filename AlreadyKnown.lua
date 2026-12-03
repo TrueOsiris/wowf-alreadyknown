@@ -1,7 +1,7 @@
 local addonName = ...
 local RECIPE_CLASS = Enum.ItemClass.Recipe
 local getItemInfoInstant = C_Item.GetItemInfoInstant
-local DEFAULT_R, DEFAULT_G, DEFAULT_B = 1, 0.72, 0.45
+local DEFAULT_R, DEFAULT_G, DEFAULT_B = 115 / 255, 1, 115 / 255
 local overlays = {}
 local swatch
 local settingsScheduled = false
@@ -33,7 +33,12 @@ local function loadSettings()
         or not validComponent(color.g) or not validComponent(color.b) then
         print("AlreadyKnown: Invalid saved color; restoring the default.")
         setColor(DEFAULT_R, DEFAULT_G, DEFAULT_B)
+    -- Migrate the previous default once, so users can still choose it later.
+    elseif AlreadyKnownDB.colorVersion == nil
+        and color.r == 1 and color.g == 0.72 and color.b == 0.45 then
+        setColor(DEFAULT_R, DEFAULT_G, DEFAULT_B)
     end
+    AlreadyKnownDB.colorVersion = 1
 end
 
 local function registerSettings()

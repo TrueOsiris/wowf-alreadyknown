@@ -117,8 +117,8 @@ end
 local function shown(index) return overlays[index] and overlays[index].shown or false end
 
 fire("ADDON_LOADED", "AlreadyKnown")
-assert(AlreadyKnownDB.color.r == 1 and AlreadyKnownDB.color.g == 0.72
-    and AlreadyKnownDB.color.b == 0.45, "light orange is the default")
+assert(AlreadyKnownDB.color.r == 115 / 255 and AlreadyKnownDB.color.g == 1
+    and AlreadyKnownDB.color.b == 115 / 255, "light green is the default")
 fire("PLAYER_ENTERING_WORLD")
 assert(scheduled, "settings registration must be scheduled")
 scheduled()
@@ -133,7 +133,7 @@ items[4] = { class = 9, cached = false, link = false, lines = { ITEM_SPELL_KNOWN
 update()
 assert(shown(1) and not shown(2), "only known recipes should be highlighted")
 controls[1].OnClick()
-assert(ColorPickerFrame.info.r == 1 and ColorPickerFrame.info.g == 0.72,
+assert(ColorPickerFrame.info.r == 115 / 255 and ColorPickerFrame.info.g == 1,
     "picker must start with the saved color")
 ColorPickerFrame.r, ColorPickerFrame.g, ColorPickerFrame.b = 1, 0, 0
 ColorPickerFrame.info.swatchFunc()
@@ -141,7 +141,7 @@ assert(AlreadyKnownDB.color.r == 1 and AlreadyKnownDB.color.g == 0
     and overlays[1].color[1] == 1 and overlays[1].color[2] == 0
     and controls.swatch.color[2] == 0, "picker changes must update settings and overlays")
 ColorPickerFrame.info.cancelFunc()
-assert(AlreadyKnownDB.color.g == 0.72 and overlays[1].color[2] == 0.72,
+assert(AlreadyKnownDB.color.g == 1 and overlays[1].color[2] == 1,
     "cancel must restore the previous color")
 controls[1].OnClick()
 ColorPickerFrame.r, ColorPickerFrame.g, ColorPickerFrame.b = 0, 0, 1
@@ -149,8 +149,8 @@ ColorPickerFrame.info.swatchFunc()
 assert(AlreadyKnownDB.color.b == 1 and overlays[1].color[1] == 0,
     "a selected color must be saved and applied")
 controls[2].OnClick()
-assert(AlreadyKnownDB.color.r == 1 and AlreadyKnownDB.color.g == 0.72
-    and overlays[1].color[2] == 0.72 and controls.swatch.color[2] == 0.72,
+assert(AlreadyKnownDB.color.r == 115 / 255 and AlreadyKnownDB.color.g == 1
+    and overlays[1].color[2] == 1 and controls.swatch.color[2] == 1,
     "reset must restore the default everywhere")
 MerchantFrame.page = 2
 update()
@@ -190,6 +190,7 @@ update()
 assert(not shown(2), "empty slots must clear overlays")
 
 AlreadyKnownDB.color = { r = 0.1, g = 0.2, b = 0.9 }
+AlreadyKnownDB.colorVersion = nil
 eventFrame = nil
 assert(loadfile("AlreadyKnown.lua"))("AlreadyKnown")
 fire("ADDON_LOADED", "AlreadyKnown")
@@ -206,8 +207,21 @@ local warning
 print = function(message) warning = message end
 fire("ADDON_LOADED", "AlreadyKnown")
 print = originalPrint
-assert(warning and AlreadyKnownDB.color.r == 1 and AlreadyKnownDB.color.g == 0.72,
+assert(warning and AlreadyKnownDB.color.r == 115 / 255 and AlreadyKnownDB.color.g == 1,
     "invalid saved colors must be reported and reset")
+
+AlreadyKnownDB = { color = { r = 1, g = 0.72, b = 0.45 } }
+eventFrame = nil
+assert(loadfile("AlreadyKnown.lua"))("AlreadyKnown")
+fire("ADDON_LOADED", "AlreadyKnown")
+assert(AlreadyKnownDB.color.r == 115 / 255 and AlreadyKnownDB.color.g == 1,
+    "the old orange default must migrate to green")
+AlreadyKnownDB.color = { r = 1, g = 0.72, b = 0.45 }
+eventFrame = nil
+assert(loadfile("AlreadyKnown.lua"))("AlreadyKnown")
+fire("ADDON_LOADED", "AlreadyKnown")
+assert(AlreadyKnownDB.color.g == 0.72 and AlreadyKnownDB.color.b == 0.45,
+    "orange chosen after migration must be preserved")
 
 local file = assert(io.open("EdgeGradient.tga", "rb"))
 local texture = file:read("*a")
@@ -217,10 +231,10 @@ assert(texture:byte(19) == 255 and texture:byte(20) == 255 and texture:byte(21) 
 local function alpha(x, y)
     return texture:byte(18 + (y * 128 + x) * 4 + 4)
 end
-assert(alpha(0, 64) == 102 and alpha(127, 64) == 102
-    and alpha(64, 0) == 102 and alpha(64, 127) == 102,
-    "all edges must retain the original 40% opacity")
-assert(alpha(16, 64) > 0 and alpha(16, 64) < 102,
+assert(alpha(0, 64) == 128 and alpha(127, 64) == 128
+    and alpha(64, 0) == 128 and alpha(64, 127) == 128,
+    "all edges must have approximately 50% opacity")
+assert(alpha(16, 64) > 0 and alpha(16, 64) < 128,
     "the edge must fade toward the center")
 assert(alpha(64, 64) == 0, "the center must be fully transparent")
 print("AlreadyKnown tests passed")
